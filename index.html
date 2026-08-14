@@ -1,0 +1,2057 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>The Deck</title>
+<meta name="theme-color" content="#e9e4da">
+<meta name="description" content="A personal deck of things worth remembering.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="vendor/supabase.js"></script>
+<style>
+  :root{
+    --bg: #e9e4da;
+    --bg-2: #ddd6c8;
+    --card-face: #faf7f1;
+    --card-face-2: #f1ecdf;
+    --ink: #26231d;
+    --ink-soft: #6b6558;
+    --ink-faint: #a49c8a;
+    --line: rgba(38,35,29,0.12);
+
+    --allah: #2f6e5c;
+    --allah-tint: #dfeae4;
+    --allah-deep: #1f4d40;
+
+    --personal: #b9702f;
+    --personal-tint: #f2e2cd;
+    --personal-deep: #8a5220;
+
+    --due: #b23f34;
+    --due-tint: #f4dcd8;
+    --due-deep: #7c2b23;
+
+    --quest: #5a4a8f;
+    --quest-tint: #e6e0f5;
+    --quest-deep: #3e3364;
+
+    --green: #4f8a5b;
+    --yellow: #c79a2e;
+    --orange: #cc7a2e;
+    --red: #c33a2f;
+    --dark-red: #8f2318;
+
+    --radius: 20px;
+    --radius-sm: 12px;
+  }
+
+  html[data-theme="dark"]{
+    --bg: #1b1a17;
+    --bg-2: #242320;
+    --card-face: #211f1a;
+    --card-face-2: #2a2822;
+    --ink: #f0ebe0;
+    --ink-soft: #b8b0a0;
+    --ink-faint: #857e6d;
+    --line: rgba(255,255,255,0.10);
+
+    --allah: #4fae93;
+    --allah-tint: rgba(79,174,147,0.18);
+    --allah-deep: #8fe2c7;
+
+    --personal: #e0a262;
+    --personal-tint: rgba(224,162,98,0.16);
+    --personal-deep: #f0c193;
+
+    --due: #e0776c;
+    --due-tint: rgba(224,119,108,0.16);
+    --due-deep: #f5aca2;
+
+    --quest: #a99cf0;
+    --quest-tint: rgba(169,156,240,0.18);
+    --quest-deep: #cdc4fb;
+
+    --green:#7fbf8a; --yellow:#e0be5a; --orange:#e0985a; --red:#e0685a; --dark-red:#ff8a75;
+  }
+
+  body, .face, .row-card, .modal-sheet, .lock-card, .tabbar-inner, .stack-deco,
+  .type-pill, .mini-badge, .action-btn, .nav-arrow, .tab, input, textarea, select,
+  .row-badge, .btn-ghost, .theme-toggle{
+    transition: background-color .3s ease, color .3s ease, border-color .3s ease, box-shadow .3s ease;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background: radial-gradient(circle at 20% 0%, var(--bg-2), var(--bg) 60%);
+    color: var(--ink);
+    font-family:'Inter', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x:hidden;
+  }
+  ::selection{ background: var(--allah); color:#fff; }
+
+  #app{
+    max-width: 460px;
+    margin: 0 auto;
+    min-height: 100vh;
+    display:flex;
+    flex-direction:column;
+    position:relative;
+    padding-bottom: 84px;
+  }
+
+  .topbar{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    padding: 22px 22px 6px;
+  }
+  .brand{
+    font-family:'Fraunces', serif;
+    font-optical-sizing:auto;
+    font-weight:600;
+    font-size: 21px;
+    letter-spacing: -0.01em;
+  }
+  .brand small{
+    display:block;
+    font-family:'Inter',sans-serif;
+    font-weight:500;
+    font-size:11px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color: var(--ink-faint);
+    margin-top:2px;
+  }
+  .date-chip{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    color: var(--ink-soft);
+    letter-spacing:0.02em;
+  }
+  .topbar-right{ display:flex; align-items:center; gap:10px; }
+  .theme-toggle{
+    width:32px; height:32px; border-radius:50%;
+    border:1px solid var(--line); background: var(--card-face); color: var(--ink);
+    cursor:pointer; font-size:14px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .theme-toggle:active{ transform: scale(0.92); }
+
+  main{ flex:1; padding: 8px 20px 20px; }
+
+  .tabbar{
+    position:fixed;
+    bottom:0; left:0; right:0;
+    display:flex;
+    justify-content:center;
+    z-index:40;
+  }
+  .tabbar-inner{
+    width:100%;
+    max-width:460px;
+    display:flex;
+    background: var(--card-face);
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -6px 24px rgba(38,35,29,0.08);
+    padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
+    overflow-x: auto;
+  }
+  .tab{
+    flex: 1 1 0;
+    min-width: 50px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:3px;
+    background:none;
+    border:none;
+    font-family:'Inter',sans-serif;
+    font-size:10px;
+    font-weight:600;
+    letter-spacing:0.02em;
+    color: var(--ink-faint);
+    padding:6px 2px;
+    border-radius: 12px;
+    cursor:pointer;
+    transition: color .15s ease, background .15s ease, transform .1s ease;
+  }
+  .tab:active{ transform: scale(0.94); }
+  .tab .ic{ font-size:19px; line-height:1; }
+  .tab.active{ color: var(--ink); background: var(--bg); }
+
+  .btn{
+    font-family:'Inter',sans-serif;
+    font-weight:600;
+    font-size:14px;
+    border-radius: 999px;
+    border: none;
+    padding: 12px 20px;
+    cursor:pointer;
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    transition: transform .12s ease, filter .12s ease;
+  }
+  .btn:active{ transform: scale(0.96); }
+  .btn-primary{ background: var(--ink); color: var(--card-face); }
+  .btn-ghost{ background: transparent; color: var(--ink); border:1px solid var(--line); }
+  .btn-sm{ padding: 8px 14px; font-size:12.5px; border-radius: 999px; }
+  .btn-block{ width:100%; justify-content:center; }
+  .fab{
+    position: fixed;
+    right: calc(50% - 230px + 20px);
+    bottom: 96px;
+    width: 52px; height:52px;
+    border-radius: 50%;
+    background: var(--ink);
+    color: var(--card-face);
+    font-size: 24px;
+    border:none;
+    display:flex;align-items:center;justify-content:center;
+    box-shadow: 0 10px 22px rgba(38,35,29,0.25);
+    cursor:pointer;
+    z-index: 30;
+  }
+  @media (max-width:500px){ .fab{ right: 20px; } }
+
+  .deck-wrap{ display:flex; flex-direction:column; align-items:center; padding-top: 10px; }
+  .progress-line{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    color: var(--ink-soft);
+    margin-bottom: 18px;
+    letter-spacing:0.03em;
+  }
+  .stage{ position:relative; width: 300px; height: 420px; perspective: 1400px; touch-action: pan-y; }
+  .stack-deco{ position:absolute; inset:0; border-radius: var(--radius); background: var(--card-face-2); border:1px solid var(--line); }
+  .stack-deco.d1{ transform: rotate(-5deg) translateY(6px); opacity:.7; }
+  .stack-deco.d2{ transform: rotate(4deg) translateY(10px); opacity:.5; }
+
+  .card3d{ position:absolute; inset:0; cursor:grab; }
+  .card3d.dragging{ cursor:grabbing; }
+  .card-inner{ position:relative; width:100%; height:100%; transform-style: preserve-3d; transition: transform .45s cubic-bezier(.2,.8,.2,1); }
+  .card-inner.flipped{ transform: rotateY(180deg); }
+  .face{
+    position:absolute; inset:0;
+    border-radius: var(--radius);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    background: var(--card-face);
+    border:1px solid var(--line);
+    box-shadow: 0 18px 40px rgba(38,35,29,0.16);
+    padding: 24px;
+    display:flex;
+    flex-direction:column;
+  }
+  .face.back{ transform: rotateY(180deg); overflow-y:auto; }
+
+  .type-pill{
+    align-self:flex-start;
+    display:flex; align-items:center; gap:6px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    font-weight:600;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    padding: 6px 11px;
+    border-radius:999px;
+  }
+  .pill-allah{ background:var(--allah-tint); color:var(--allah-deep); }
+  .pill-personal{ background:var(--personal-tint); color:var(--personal-deep); }
+  .pill-due{ background:var(--due-tint); color:var(--due-deep); }
+  .pill-quest{ background:var(--quest-tint); color:var(--quest-deep); }
+
+  .mini-badge{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10px;
+    font-weight:600;
+    padding: 3px 8px;
+    border-radius:999px;
+    background: var(--bg-2);
+    color: var(--ink-soft);
+    display:inline-block;
+  }
+
+  .card-title{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size: 25px;
+    line-height:1.18;
+    margin-top: 18px;
+    letter-spacing:-0.01em;
+  }
+  .card-front .hint{
+    margin-top:auto;
+    font-size:11px;
+    color: var(--ink-faint);
+    text-align:center;
+    font-family:'IBM Plex Mono', monospace;
+    letter-spacing:0.04em;
+  }
+  .urgency-row{
+    margin-top:12px;
+    display:flex; align-items:center; gap:8px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12.5px;
+    font-weight:600;
+  }
+  .dot{ width:9px; height:9px; border-radius:50%; }
+  .fav-star{ margin-top:12px; font-size:18px; }
+  .badge-row{ margin-top:10px; display:flex; gap:6px; flex-wrap:wrap; }
+  .source-line{ margin-top:8px; font-size:12px; color: var(--ink-faint); font-style:italic; }
+
+  .back-detail{ margin-top:14px; font-size:14px; line-height:1.55; color: var(--ink-soft); flex:1; white-space:pre-wrap; }
+  .progress-track{ margin-top:14px; height:10px; border-radius:999px; background: var(--bg-2); overflow:hidden; }
+  .progress-fill{ height:100%; background: var(--quest); border-radius:999px; }
+  .progress-label{ margin-top:8px; font-family:'IBM Plex Mono', monospace; font-size:12px; color: var(--ink-soft); }
+  .actions{ margin-top: 14px; display:flex; flex-wrap:wrap; gap:8px; }
+  .action-btn{
+    flex:1 1 auto; min-width: 30%; text-align:center; justify-content:center;
+    font-size:12.5px; padding: 10px 8px; border-radius: 12px;
+    border:1px solid var(--line); background: var(--bg); color: var(--ink); font-weight:600; cursor:pointer;
+    display:flex; align-items:center; gap:6px;
+  }
+  .action-btn:active{ transform: scale(0.96); }
+
+  .nav-row{ margin-top: 20px; display:flex; align-items:center; justify-content:center; gap:26px; }
+  .nav-arrow{
+    width:44px; height:44px; border-radius:50%; border:1px solid var(--line); background: var(--card-face);
+    font-size:18px; cursor:pointer; display:flex;align-items:center;justify-content:center; color: var(--ink-soft);
+  }
+  .nav-arrow:active{ transform: scale(0.92); }
+
+  .caughtup{
+    margin-top: 26px; background: var(--card-face); border:1px solid var(--line); border-radius: var(--radius);
+    padding: 44px 28px; text-align:center; box-shadow: 0 14px 34px rgba(38,35,29,0.1);
+  }
+  .caughtup .check{
+    width:56px;height:56px;border-radius:50%; background: var(--allah-tint); color:var(--allah-deep);
+    display:flex;align-items:center;justify-content:center; font-size:26px; margin: 0 auto 18px;
+  }
+  .caughtup h2{ font-family:'Fraunces', serif; font-weight:600; font-size:22px; margin: 0 0 10px; letter-spacing: -0.01em; }
+  .caughtup p{ color: var(--ink-soft); font-size:13.5px; line-height:1.6; margin: 4px 0; }
+  .caughtup .divider{ margin: 20px auto; width:36px; height:1px; background: var(--line); }
+
+  .empty{ margin-top:34px; text-align:center; color: var(--ink-faint); font-size:13.5px; padding: 26px 20px; }
+  .empty .ic{ font-size:30px; display:block; margin-bottom:10px; }
+  .empty .btn{ margin-top:16px; }
+
+  .section-head{ display:flex; align-items:center; justify-content:space-between; margin: 10px 2px 16px; }
+  .section-head h1{ font-family:'Fraunces', serif; font-weight:600; font-size:24px; margin:0; display:flex; align-items:center; gap:9px; }
+  .section-count{ font-family:'IBM Plex Mono', monospace; font-size:12px; color: var(--ink-faint); }
+
+  .row-card{ background: var(--card-face); border:1px solid var(--line); border-radius: var(--radius-sm); padding: 14px 16px; margin-bottom: 10px; }
+  .row-top{ display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+  .row-badges{ display:flex; align-items:center; gap:8px; flex-shrink:0; }
+  .row-title{ font-family:'Fraunces', serif; font-weight:600; font-size:16px; line-height:1.3; }
+  .row-badge{ font-family:'IBM Plex Mono', monospace; font-size:10.5px; font-weight:600; padding:4px 8px; border-radius:999px; white-space:nowrap; }
+  .row-detail{ font-size:12.5px; color: var(--ink-soft); margin-top:6px; line-height:1.5; }
+  .row-actions{ margin-top:12px; display:flex; gap:8px; flex-wrap:wrap; }
+  .row-actions .action-btn{ font-size:11.5px; padding:8px 10px; min-width:auto; flex:0 0 auto; }
+  .row-progress{ margin-top:10px; }
+  .row-progress .progress-track{ height:7px; margin-top:0; }
+  .star-toggle{ background:none;border:none;font-size:18px;cursor:pointer;padding:0 2px; line-height:1; color: var(--ink); }
+
+  .hist-block{ margin-bottom: 26px; }
+  .hist-block h3{
+    font-family:'Inter',sans-serif; text-transform:uppercase; letter-spacing:0.08em; font-size:11px; font-weight:700;
+    color: var(--ink-faint); margin: 0 0 10px 2px;
+  }
+  .hist-row{ display:flex; justify-content:space-between; align-items:center; padding: 10px 2px; border-bottom: 1px solid var(--line); font-size:13px; }
+  .hist-row:last-child{ border-bottom:none; }
+  .hist-title{ font-weight:600; }
+  .hist-meta{ color: var(--ink-faint); font-family:'IBM Plex Mono', monospace; font-size:11px; }
+
+  .data-row{ display:flex; gap:10px; margin: 4px 0 22px; flex-wrap:wrap; }
+  .data-row .btn{ flex:1 1 auto; min-width: 120px; }
+
+  .settings-block{ margin-bottom: 28px; }
+  .settings-block h3{
+    font-family:'Inter',sans-serif; text-transform:uppercase; letter-spacing:0.08em; font-size:11px; font-weight:700;
+    color: var(--ink-faint); margin: 0 0 12px 2px;
+  }
+  .theme-options{ display:flex; gap:8px; }
+  .theme-option{
+    flex:1; padding:13px 10px; border-radius:14px; border:1px solid var(--line);
+    background: var(--card-face); font-weight:600; font-size:13px; cursor:pointer; color: var(--ink);
+    font-family:'Inter',sans-serif; text-align:center;
+  }
+  .theme-option.active{ background: var(--ink); color: var(--card-face); border-color: var(--ink); }
+  .settings-row{
+    display:flex; align-items:center; justify-content:space-between; gap:14px;
+    padding:14px 16px; background: var(--card-face); border:1px solid var(--line);
+    border-radius: var(--radius-sm); margin-bottom:10px;
+  }
+  .settings-row-text b{ display:block; font-size:13.5px; font-weight:600; }
+  .settings-row-text span{ display:block; font-size:11.5px; color: var(--ink-soft); margin-top:2px; }
+  .settings-row .btn{ flex-shrink:0; }
+
+  .lock-wrap{ display:flex; align-items:center; justify-content:center; min-height: 70vh; padding: 20px 4px; }
+  .lock-card{
+    width:100%; max-width:360px; background: var(--card-face); border:1px solid var(--line); border-radius: var(--radius);
+    padding: 32px 26px; box-shadow: 0 14px 34px rgba(38,35,29,0.12); text-align:center;
+  }
+  .lock-ic{
+    width:52px;height:52px;border-radius:50%; background: var(--bg-2); display:flex;align-items:center;justify-content:center;
+    font-size:22px; margin: 0 auto 16px;
+  }
+  .lock-card h2{ font-family:'Fraunces', serif; font-weight:600; font-size:20px; margin: 0 0 10px; }
+  .lock-card p{ color: var(--ink-soft); font-size:13px; line-height:1.6; margin: 0 0 18px; }
+  .lock-card .field{ text-align:left; }
+  .lock-error{ color: var(--due-deep); font-size:12.5px; font-weight:600; margin: -4px 0 14px; min-height:1px; }
+
+  .modal-overlay{
+    position:fixed; inset:0; background: rgba(38,35,29,0.42);
+    display:flex; align-items:flex-end; justify-content:center; z-index:100; animation: fadeIn .15s ease;
+  }
+  @keyframes fadeIn{ from{opacity:0;} to{opacity:1;} }
+  .modal-sheet{
+    width:100%; max-width:460px; background: var(--card-face); border-radius: 22px 22px 0 0;
+    padding: 22px 22px calc(26px + env(safe-area-inset-bottom)); max-height: 84vh; overflow-y:auto;
+    animation: slideUp .2s cubic-bezier(.2,.8,.2,1);
+  }
+  @keyframes slideUp{ from{ transform: translateY(24px); opacity:0;} to{ transform:translateY(0); opacity:1; } }
+  .modal-title{ font-family:'Fraunces', serif; font-weight:600; font-size:19px; margin: 4px 0 18px; }
+  .field{ margin-bottom:14px; }
+  .field-row{ display:flex; gap:10px; }
+  .field-row .field{ flex:1; }
+  .field label{
+    display:block; font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em;
+    color: var(--ink-faint); margin-bottom:6px;
+  }
+  .field input, .field textarea, .field select{
+    width:100%; font-family:'Inter',sans-serif; font-size:14.5px; padding: 11px 13px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+  }
+  .field textarea{ resize:vertical; min-height:60px; }
+  .field input:focus, .field textarea:focus, .field select:focus{ outline:2px solid var(--ink); outline-offset:1px; }
+  .modal-actions{ display:flex; gap:10px; margin-top:6px; }
+  .modal-actions .btn{ flex:1; }
+
+  @media (prefers-reduced-motion: reduce){
+    .card-inner, .card3d, .modal-sheet{ transition:none !important; animation:none !important; }
+  }
+
+  /* ---------- deck dashboard (desktop) ---------- */
+  .dash-panel{ display:none; }
+  .dash-title{ font-family:'Fraunces', serif; font-weight:600; font-size:19px; margin:0 0 20px; }
+  .dash-stats{ margin-bottom:20px; }
+  .dash-stat-row{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:10px 0; font-size:13.5px; color: var(--ink-soft);
+    border-bottom:1px solid var(--line);
+  }
+  .dash-stat-row:last-child{ border-bottom:none; }
+  .dash-stat-row b{ color: var(--ink); font-family:'IBM Plex Mono', monospace; font-size:14px; }
+  .dash-link{
+    display:flex; align-items:center; justify-content:center; gap:9px;
+    width:100%; padding:13px 14px; margin-bottom:10px;
+    border-radius:999px; border:1px solid var(--line); background: var(--bg);
+    font-weight:600; font-size:13.5px; cursor:pointer; color: var(--ink);
+    font-family:'Inter',sans-serif;
+  }
+  .dash-link:last-child{ margin-bottom:0; }
+  .dash-link:active{ transform: scale(0.98); }
+
+  /* ---------- desktop layout ---------- */
+  @media (min-width: 900px){
+    #app{ display:flex; flex-direction:column; max-width: 1180px; padding-bottom: 0; min-height: 100vh; }
+    .topbar{ order:0; padding: 16px 44px 4px; }
+    .tabbar{ order:1; position: static; display:block; }
+    main{ order:2; max-width: none; padding: 0 44px 16px; }
+
+    .tabbar-inner{
+      flex-direction: row;
+      width: auto; height: auto; max-width: none;
+      box-shadow: none; border-top: none;
+      background: var(--card-face);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 6px;
+      margin: 4px 44px 12px;
+      gap: 4px;
+      justify-content: flex-start;
+    }
+    .tab{ flex: 0 0 auto; flex-direction: row; gap: 8px; padding: 10px 20px; border-radius: 999px; font-size: 13.5px; }
+    .tab.active{ background: var(--bg); }
+    .tab .ic{ font-size: 17px; }
+
+    .fab{ right: 44px; bottom: 44px; }
+    .nav-row .flip-btn{ display:none; }
+    .nav-row{ margin-top: 10px; }
+    .progress-line{ margin-bottom: 8px; }
+
+    .home-grid{ display:grid; grid-template-columns: 1fr 320px; gap: 30px; align-items:start; }
+    .deck-col{ display:flex; flex-direction:column; align-items:center; }
+    .stage{ width: clamp(380px, 34vw, 520px); height: clamp(360px, 30vw, 420px); }
+
+    .dash-panel{
+      display:block;
+      background: var(--card-face); border:1px solid var(--line); border-radius: var(--radius);
+      padding: 20px; position: sticky; top: 16px;
+    }
+    .row-card{ padding: 16px 20px; }
+  }
+
+  /* ---------- settings: engine / notifications / system / activity ---------- */
+  .setting-field{
+    display:flex; align-items:center; justify-content:space-between; gap:14px;
+    padding:14px 16px; background: var(--card-face); border:1px solid var(--line);
+    border-radius: var(--radius-sm); margin-bottom:10px;
+  }
+  .setting-field-text b{ display:block; font-size:13.5px; font-weight:600; }
+  .setting-field-text span{ display:block; font-size:11.5px; color: var(--ink-soft); margin-top:2px; }
+  .setting-field input[type="number"], .setting-field input[type="time"]{
+    width:84px; font-family:'IBM Plex Mono', monospace; font-size:13.5px; padding:9px 10px;
+    border-radius:10px; border:1px solid var(--line); background: var(--bg); color: var(--ink); text-align:center;
+  }
+  .switch{
+    position:relative; width:44px; height:26px; flex-shrink:0; cursor:pointer;
+    background: var(--bg-2); border-radius:999px; border:1px solid var(--line);
+  }
+  .switch.on{ background: var(--ink); border-color: var(--ink); }
+  .switch .knob{
+    position:absolute; top:2px; left:2px; width:20px; height:20px; border-radius:50%;
+    background: var(--card-face); transition: transform .18s ease;
+  }
+  .switch.on .knob{ transform: translateX(18px); background: var(--card-face); }
+  .btn-danger{ background: var(--due-tint); color: var(--due-deep); border:1px solid var(--due-tint); }
+  .version-tag{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color: var(--ink-faint); text-align:center; margin-top:6px; }
+  .sync-dot{ width:10px; height:10px; border-radius:50%; display:inline-block; }
+  .sync-idle{ background: var(--green); }
+  .sync-syncing{ background: var(--yellow); animation: pulse 1s ease-in-out infinite; }
+  .sync-error{ background: var(--red); }
+  @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:.4;} }
+  .condition-badge{
+    display:inline-block; font-size:12px; color: var(--ink-soft); background: var(--bg-2);
+    padding:6px 10px; border-radius:10px; margin-top:8px;
+  }
+  .day-counter{ font-family:'IBM Plex Mono', monospace; font-size:12px; color: var(--ink-soft); }
+  .activity-row{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:9px 2px; border-bottom:1px solid var(--line); font-size:12.5px;
+  }
+  .activity-row:last-child{ border-bottom:none; }
+  .activity-row .a-what{ color: var(--ink); }
+  .activity-row .a-when{ color: var(--ink-faint); font-family:'IBM Plex Mono', monospace; font-size:11px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <div class="brand">The Deck<small>Things worth remembering</small></div>
+    <div class="topbar-right">
+      <span class="date-chip" id="dateChip"></span>
+      <button id="themeToggle" class="theme-toggle" onclick="App.toggleTheme()" aria-label="Toggle theme">🌙</button>
+    </div>
+  </div>
+  <main id="main"></main>
+  <button class="fab" id="fabAdd" style="display:none;">+</button>
+  <nav class="tabbar"><div class="tabbar-inner" id="tabbarInner"></div></nav>
+  <input type="file" id="importFileInput" accept=".xlsx,.csv" style="display:none;">
+  <input type="file" id="importBackupInput" accept=".json" style="display:none;">
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ================= constants (mirrors Personal_Tracker_System_v5.xlsx) ================= */
+var MEMORY_TYPES = ["allah","personal","quest"];
+var TYPES = ["allah","personal","due","quest"];
+var ICON = { allah:"🌙", personal:"🔔", due:"📋", quest:"⚔️", home:"🏠", history:"🕰️", settings:"⚙️" };
+var LABEL = { allah:"Allah", personal:"Personal", due:"Due", quest:"Quest" };
+var PILLCLASS = { allah:"pill-allah", personal:"pill-personal", due:"pill-due", quest:"pill-quest" };
+
+var CATEGORIES = ["Spiritual","Personal","University","Work","Money","Learning","Health","Home","Other"];
+var PRIORITIES = ["Low","Medium","High"];
+var RECURRING_OPTIONS = ["Once","Daily","Weekly","Monthly","Custom"];
+var DEADLINE_TYPES = ["Specific Date","Condition"];
+
+var ENGINE_DEFAULTS = {
+  cardsPerSession: 20,
+  memoryFrequency: 3,
+  recentProtection: true,
+  recentWindow: 5,
+  favoriteBoost: true,
+  duePriorityDays: 7
+};
+var NOTIF_DEFAULTS = { enabled: false, time: "09:00", lastNotifiedDate: null };
+
+/* ================= state ================= */
+var state = {
+  cards: [],
+  rotation: { bag: [], lastId: null, recent: [] },
+  daily: { date: null, queueIds: [], index: 0, baseLen: 0, caughtUpShown: false },
+  activityLog: [],
+  engine: Object.assign({}, ENGINE_DEFAULTS),
+  notif: Object.assign({}, NOTIF_DEFAULTS),
+  view: "home",
+  flipped: false,
+  loaded: false,
+  modal: null,
+  themePref: "system",
+  lastBackup: null
+};
+
+/* ================= storage helpers (plain localStorage — works in any browser) ================= */
+var memoryFallback = {};
+var LS_OK = (function(){
+  try{ var t="__t__"; localStorage.setItem(t,t); localStorage.removeItem(t); return true; }catch(e){ return false; }
+})();
+function storageGet(key){
+  return new Promise(function(resolve){
+    try{ resolve(LS_OK ? localStorage.getItem(key) : (memoryFallback[key] || null)); }
+    catch(e){ resolve(null); }
+  });
+}
+function storageSet(key, value){
+  return new Promise(function(resolve){
+    try{ if(LS_OK) localStorage.setItem(key, value); else memoryFallback[key] = value; }
+    catch(e){}
+    resolve(true);
+  });
+}
+function saveCards(){ return storageSet("anq_cards_v3", JSON.stringify(state.cards)); }
+function saveRotation(){ return storageSet("anq_rotation_v3", JSON.stringify(state.rotation)); }
+function saveDaily(){ return storageSet("anq_daily_v3", JSON.stringify(state.daily)); }
+function saveActivity(){ return storageSet("anq_activity_v3", JSON.stringify(state.activityLog)); }
+function saveEngine(){ return storageSet("anq_engine_v1", JSON.stringify(state.engine)); }
+function saveNotif(){ return storageSet("anq_notif_v1", JSON.stringify(state.notif)); }
+function saveAll(){ saveCards(); saveRotation(); saveDaily(); saveActivity(); }
+
+/* ================= date helpers ================= */
+function pad2(n){ return n<10 ? "0"+n : ""+n; }
+function todayStr(){ var d = new Date(); return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate()); }
+function addDaysStr(dateStr, n){
+  var d = new Date(dateStr+"T00:00:00"); d.setDate(d.getDate()+n);
+  return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate());
+}
+function daysUntil(dateStr){
+  var d1 = new Date(todayStr()+"T00:00:00"); var d2 = new Date(dateStr+"T00:00:00");
+  return Math.round((d2-d1)/86400000);
+}
+function daysSince(dateStr){
+  if(!dateStr) return 0;
+  var d1 = new Date(dateStr+"T00:00:00"); var d2 = new Date(todayStr()+"T00:00:00");
+  return Math.max(0, Math.round((d2-d1)/86400000));
+}
+function prettyDate(dateStr){
+  if(!dateStr) return "";
+  var d = new Date(dateStr+"T00:00:00");
+  if(isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString(undefined, {month:"short", day:"numeric"});
+}
+function prettyDateLong(dateStr){
+  if(!dateStr) return "";
+  var d = new Date(dateStr+"T00:00:00");
+  if(isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString(undefined, {month:"long", day:"numeric", year:"numeric"});
+}
+function relTime(ts){
+  if(!ts) return "never";
+  var diff = Date.now()-ts;
+  var mins = Math.floor(diff/60000);
+  if(mins < 1) return "just now";
+  if(mins < 60) return mins+"m ago";
+  var hrs = Math.floor(mins/60);
+  if(hrs < 24) return hrs+"h ago";
+  var days = Math.floor(hrs/24);
+  return days+"d ago";
+}
+function urgencyInfo(dueDate){
+  var dl = daysUntil(dueDate);
+  if(dl < 0) return {label:"OVERDUE", emoji:"🚨", color:"var(--dark-red)"};
+  if(dl === 0) return {label:"TODAY", emoji:"🚨", color:"var(--dark-red)"};
+  if(dl === 1) return {label:"Tomorrow", emoji:"🔴", color:"var(--red)"};
+  if(dl === 2) return {label:dl+" days left", emoji:"🟠", color:"var(--orange)"};
+  if(dl <= 5) return {label:dl+" days left", emoji:"🟡", color:"var(--yellow)"};
+  return {label:dl+" days left", emoji:"🟢", color:"var(--green)"};
+}
+function priorityColor(p){
+  if(p==="High") return "var(--due)";
+  if(p==="Medium") return "var(--yellow)";
+  return "var(--green)";
+}
+function uid(){ return "c"+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+function escapeHtml(s){
+  return (s==null?"":String(s)).replace(/[&<>"']/g, function(m){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m];
+  });
+}
+
+/* ================= activity log ================= */
+function logActivity(itemId, itemType, action, oldValue, newValue, notes){
+  state.activityLog.push({
+    id: uid(), itemId: itemId, itemType: itemType, action: action,
+    dateTime: Date.now(), oldValue: oldValue==null?"":String(oldValue),
+    newValue: newValue==null?"":String(newValue), notes: notes||""
+  });
+  if(state.activityLog.length > 800){
+    state.activityLog.splice(0, state.activityLog.length - 800);
+  }
+  saveActivity();
+}
+
+/* ================= theme ================= */
+var THEME_KEY = "anq_theme_v1";
+var THEME_PREF_KEY = "anq_theme_pref_v1";
+function resolveTheme(pref){
+  if(pref === "system"){
+    return (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+  }
+  return pref === "dark" ? "dark" : "light";
+}
+function applyTheme(t){
+  document.documentElement.setAttribute("data-theme", t);
+  var btn = document.getElementById("themeToggle");
+  if(btn) btn.textContent = t==="dark" ? "☀️" : "🌙";
+}
+function applyThemePref(pref){
+  state.themePref = pref;
+  applyTheme(resolveTheme(pref));
+  storageSet(THEME_PREF_KEY, pref);
+}
+function setThemePref(pref){ applyThemePref(pref); render(); }
+function toggleTheme(){
+  var cur = resolveTheme(state.themePref || "system");
+  var next = cur === "dark" ? "light" : "dark";
+  applyThemePref(next);
+  if(state.view === "settings") render();
+}
+if(window.matchMedia){
+  var mqDark = window.matchMedia("(prefers-color-scheme: dark)");
+  var onSystemThemeChange = function(){ if(state.themePref === "system"){ applyTheme(resolveTheme("system")); } };
+  if(mqDark.addEventListener) mqDark.addEventListener("change", onSystemThemeChange);
+  else if(mqDark.addListener) mqDark.addListener(onSystemThemeChange);
+}
+
+/* ================= supabase ================= */
+var SUPABASE_URL = "https://uenvubkohmphqungsjaf.supabase.co";
+var SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVlbnZ1YmtvaG1waHF1bmdzamFmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY2NjQzNTEsImV4cCI6MjEwMjI0MDM1MX0.kmA26pkgbJITxCwK54bX8XNrZTMVzENFB8HgMLr8l60";
+var sb = null;
+var currentUserId = null;
+var syncStatus = "idle"; // idle | syncing | error
+try{
+  if(window.supabase && window.supabase.createClient){
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    });
+  }
+}catch(e){ sb = null; }
+
+function setSyncStatus(s){
+  syncStatus = s;
+  var el = document.getElementById("syncDot");
+  if(el){ el.className = "sync-dot sync-"+s; el.title = s==="syncing" ? "Syncing…" : s==="error" ? "Sync error — check connection" : "Synced"; }
+}
+
+/* ---- auth screens ---- */
+function hideChrome(){
+  document.getElementById("tabbarInner").parentElement.style.display = "none";
+  document.getElementById("fabAdd").style.display = "none";
+}
+function showChrome(){ document.getElementById("tabbarInner").parentElement.style.display = ""; }
+function authError(msg){ var el = document.getElementById("authError"); if(el) el.textContent = msg || ""; }
+
+function renderAuthScreen(mode){
+  hideChrome();
+  var body = "";
+  if(mode === "signup"){
+    body = ''
+      + '<h2>Create your account</h2>'
+      + '<p>Your cards sync to this account across every device you log into.</p>'
+      + '<div class="field"><label>Email</label><input type="email" id="authEmail" autocomplete="email"></div>'
+      + '<div class="field"><label>Password</label><input type="password" id="authPassword" autocomplete="new-password"></div>'
+      + '<div id="authError" class="lock-error"></div>'
+      + '<button class="btn btn-primary btn-block" onclick="App.submitSignUp()">Create account</button>'
+      + '<button class="btn btn-ghost btn-block" style="margin-top:10px;" onclick="App.showAuth(\'login\')">Already have an account? Log in</button>';
+  } else if(mode === "forgot"){
+    body = ''
+      + '<h2>Reset password</h2>'
+      + '<p>We\u2019ll email you a link to set a new password.</p>'
+      + '<div class="field"><label>Email</label><input type="email" id="authEmail" autocomplete="email"></div>'
+      + '<div id="authError" class="lock-error"></div>'
+      + '<button class="btn btn-primary btn-block" onclick="App.submitForgotPassword()">Send reset link</button>'
+      + '<button class="btn btn-ghost btn-block" style="margin-top:10px;" onclick="App.showAuth(\'login\')">Back to log in</button>';
+  } else {
+    body = ''
+      + '<h2>Log in</h2>'
+      + '<div class="field"><label>Email</label><input type="email" id="authEmail" autocomplete="email" onkeydown="if(event.key===\'Enter\')document.getElementById(\'authPassword\').focus()"></div>'
+      + '<div class="field"><label>Password</label><input type="password" id="authPassword" autocomplete="current-password" onkeydown="if(event.key===\'Enter\')App.submitLogin()"></div>'
+      + '<div id="authError" class="lock-error"></div>'
+      + '<button class="btn btn-primary btn-block" onclick="App.submitLogin()">Log in</button>'
+      + '<button class="btn btn-ghost btn-block" style="margin-top:10px;" onclick="App.showAuth(\'signup\')">Create an account</button>'
+      + '<button class="btn btn-ghost btn-block" style="margin-top:6px;" onclick="App.showAuth(\'forgot\')">Forgot password?</button>';
+  }
+  document.getElementById("main").innerHTML = '<div class="lock-wrap"><div class="lock-card">'
+    + '<div class="lock-ic">☁️</div>' + body + '</div></div>';
+}
+function showAuth(mode){ renderAuthScreen(mode); }
+
+function renderSetNewPassword(){
+  hideChrome();
+  document.getElementById("main").innerHTML = ''
+    + '<div class="lock-wrap"><div class="lock-card">'
+    + '<div class="lock-ic">🔑</div><h2>Set a new password</h2>'
+    + '<div class="field"><label>New password</label><input type="password" id="newPw1" autocomplete="new-password"></div>'
+    + '<div class="field"><label>Confirm new password</label><input type="password" id="newPw2" autocomplete="new-password"></div>'
+    + '<div id="authError" class="lock-error"></div>'
+    + '<button class="btn btn-primary btn-block" onclick="App.submitSetNewPassword()">Save password</button>'
+    + '</div></div>';
+}
+function submitSetNewPassword(){
+  var p1 = document.getElementById("newPw1").value;
+  var p2 = document.getElementById("newPw2").value;
+  if(!p1 || p1.length < 6){ authError("Use at least 6 characters."); return; }
+  if(p1 !== p2){ authError("Passwords don't match."); return; }
+  sb.auth.updateUser({ password: p1 }).then(function(res){
+    if(res.error){ authError(res.error.message); return; }
+    openModal('<div class="modal-title">✅ Password updated</div><div class="modal-actions"><button class="btn btn-primary" onclick="App.closeModal()">Continue</button></div>');
+  });
+}
+
+function submitSignUp(){
+  var email = (document.getElementById("authEmail").value||"").trim();
+  var pw = document.getElementById("authPassword").value;
+  if(!email || pw.length < 6){ authError("Enter an email and a password of at least 6 characters."); return; }
+  authError("Creating account…");
+  sb.auth.signUp({ email: email, password: pw }).then(function(res){
+    if(res.error){ authError(res.error.message); return; }
+    if(res.data.session){
+      onSignedIn(res.data.session);
+    } else {
+      authError("Check your email to confirm your account, then log in.");
+    }
+  });
+}
+function submitLogin(){
+  var email = (document.getElementById("authEmail").value||"").trim();
+  var pw = document.getElementById("authPassword").value;
+  if(!email || !pw){ authError("Enter your email and password."); return; }
+  authError("Logging in…");
+  sb.auth.signInWithPassword({ email: email, password: pw }).then(function(res){
+    if(res.error){ authError(res.error.message); return; }
+    onSignedIn(res.data.session);
+  });
+}
+function submitForgotPassword(){
+  var email = (document.getElementById("authEmail").value||"").trim();
+  if(!email){ authError("Enter your email."); return; }
+  authError("Sending…");
+  sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.href }).then(function(res){
+    if(res.error){ authError(res.error.message); return; }
+    authError("Check your email for a reset link.");
+  });
+}
+function requestPasswordReset(){
+  sb.auth.getUser().then(function(res){
+    var email = res.data && res.data.user && res.data.user.email;
+    if(!email) return;
+    sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.href }).then(function(r){
+      if(r.error){
+        openModal('<div class="modal-title">Could not send reset link</div><div class="field"><p style="font-size:14px;color:var(--ink-soft);">'+escapeHtml(r.error.message)+'</p></div><div class="modal-actions"><button class="btn btn-primary" onclick="App.closeModal()">Close</button></div>');
+        return;
+      }
+      openModal('<div class="modal-title">📧 Check your email</div><div class="field"><p style="font-size:14px;color:var(--ink-soft);">A password reset link was sent to '+escapeHtml(email)+'.</p></div><div class="modal-actions"><button class="btn btn-primary" onclick="App.closeModal()">Done</button></div>');
+    });
+  });
+}
+function signOut(){
+  sb.auth.signOut().then(function(){
+    state.cards = []; state.activityLog = [];
+    state.rotation = { bag:[], lastId:null, recent:[] };
+    state.daily = { date:null, queueIds:[], index:0, baseLen:0, caughtUpShown:false };
+    currentUserId = null;
+    renderAuthScreen("login");
+  });
+}
+
+/* ---- data sync ---- */
+function rowsToCards(rows){ return rows.map(function(r){ return r.data; }); }
+function cardsToRows(cards, uid_){
+  return cards.map(function(c){ return { id: c.id, user_id: uid_, type: c.type, data: c, updated_at: new Date().toISOString() }; });
+}
+function loadFromSupabase(){
+  setSyncStatus("syncing");
+  return Promise.all([
+    sb.from("cards").select("*"),
+    sb.from("activity_log").select("*").order("created_at", { ascending: true }),
+    sb.from("app_settings").select("*").eq("user_id", currentUserId).maybeSingle()
+  ]).then(function(res){
+    var cardsRes = res[0], actRes = res[1], settRes = res[2];
+    if(cardsRes.error){ console.error("[The Deck] Supabase load (cards) failed:", cardsRes.error); }
+    if(actRes.error){ console.error("[The Deck] Supabase load (activity_log) failed:", actRes.error); }
+    if(cardsRes.error || actRes.error){ setSyncStatus("error"); return; }
+    state.cards = cardsRes.data ? rowsToCards(cardsRes.data) : [];
+    state.activityLog = actRes.data ? actRes.data.map(function(r){ return r.data; }) : [];
+    if(settRes.data){
+      if(settRes.data.engine) state.engine = Object.assign({}, ENGINE_DEFAULTS, settRes.data.engine);
+      if(settRes.data.notif) state.notif = Object.assign({}, NOTIF_DEFAULTS, settRes.data.notif);
+      if(settRes.data.rotation) state.rotation = settRes.data.rotation;
+      if(settRes.data.theme_pref) applyThemePref(settRes.data.theme_pref);
+      if(settRes.data.last_backup) state.lastBackup = new Date(settRes.data.last_backup).getTime();
+    }
+    state.daily = { date:null, queueIds:[], index:0, baseLen:0, caughtUpShown:false };
+    setSyncStatus("idle");
+    cacheLocally();
+  }).catch(function(){ setSyncStatus("error"); });
+}
+function cacheLocally(){
+  storageSet("anq_cache_cards", JSON.stringify(state.cards));
+  storageSet("anq_cache_activity", JSON.stringify(state.activityLog));
+}
+function pushCards(){
+  if(!sb || !currentUserId || state.cards.length===0) return;
+  setSyncStatus("syncing");
+  Promise.resolve(sb.from("cards").upsert(cardsToRows(state.cards, currentUserId))).then(function(res){
+    if(res.error) console.error("[The Deck] Supabase save (cards) failed:", res.error);
+    setSyncStatus(res.error ? "error" : "idle");
+  }, function(err){ console.error("[The Deck] Supabase save (cards) threw:", err); setSyncStatus("error"); });
+}
+function pushActivity(){
+  if(!sb || !currentUserId || state.activityLog.length===0) return;
+  var rows = state.activityLog.slice(-200).map(function(a){
+    return { id:a.id, user_id: currentUserId, data:a, created_at: new Date(a.dateTime).toISOString() };
+  });
+  Promise.resolve(sb.from("activity_log").upsert(rows)).then(function(res){
+    if(res.error) console.error("[The Deck] Supabase save (activity_log) failed:", res.error);
+  }, function(err){ console.error("[The Deck] Supabase save (activity_log) threw:", err); });
+}
+function pushSettings(){
+  if(!sb || !currentUserId) return;
+  Promise.resolve(sb.from("app_settings").upsert({
+    user_id: currentUserId, engine: state.engine, notif: state.notif, rotation: state.rotation,
+    theme_pref: state.themePref, last_backup: state.lastBackup ? new Date(state.lastBackup).toISOString() : null,
+    updated_at: new Date().toISOString()
+  })).then(function(res){
+    if(res.error) console.error("[The Deck] Supabase save (app_settings) failed:", res.error);
+  }, function(err){ console.error("[The Deck] Supabase save (app_settings) threw:", err); });
+}
+function saveCards(){ cacheLocally(); pushCards(); return Promise.resolve(); }
+function saveRotation(){ pushSettings(); return Promise.resolve(); }
+function saveDaily(){ return Promise.resolve(); }
+function saveActivity(){ cacheLocally(); pushActivity(); return Promise.resolve(); }
+function saveEngine(){ pushSettings(); return Promise.resolve(); }
+function saveNotif(){ pushSettings(); return Promise.resolve(); }
+function saveAll(){ saveCards(); saveActivity(); }
+
+function onSignedIn(session){
+  currentUserId = session.user.id;
+  loadFromSupabase().then(function(){
+    showChrome();
+    render();
+    maybeCheckNotifications();
+  });
+}
+function initAuth(){
+  if(!sb){
+    document.getElementById("main").innerHTML = '<div class="lock-wrap"><div class="lock-card"><div class="lock-ic">⚠️</div><h2>Cloud sync unavailable</h2><p>The Supabase library did not load. Check your connection and reload.</p></div></div>';
+    return;
+  }
+  sb.auth.onAuthStateChange(function(event, session){
+    if(event === "PASSWORD_RECOVERY"){ renderSetNewPassword(); return; }
+    if(event === "SIGNED_OUT"){ renderAuthScreen("login"); return; }
+    if(session && (event === "SIGNED_IN" || event === "INITIAL_SESSION" || event === "TOKEN_REFRESHED")){
+      if(currentUserId !== session.user.id){ onSignedIn(session); }
+    }
+  });
+  sb.auth.getSession().then(function(res){
+    var session = res.data && res.data.session;
+    if(session){ if(currentUserId !== session.user.id){ onSignedIn(session); } }
+    else { renderAuthScreen("login"); }
+  });
+}
+
+/* ================= rotation (memory cards: allah + personal + quest) ================= */
+function rotationPool(){
+  var recent = (state.engine.recentProtection && state.rotation.recent) ? state.rotation.recent : [];
+  var full = state.cards.filter(function(c){ return MEMORY_TYPES.indexOf(c.type)!==-1 && c.status==="Active"; });
+  if(recent.length){
+    var filtered = full.filter(function(c){ return recent.indexOf(c.id)===-1; });
+    if(filtered.length > 0) return filtered;
+  }
+  return full;
+}
+function refillBag(){
+  var pool = rotationPool();
+  var bag = [];
+  pool.forEach(function(c){ bag.push(c.id); if(state.engine.favoriteBoost && c.favorite) bag.push(c.id); });
+  for(var i=bag.length-1;i>0;i--){ var j = Math.floor(Math.random()*(i+1)); var tmp=bag[i]; bag[i]=bag[j]; bag[j]=tmp; }
+  if(state.rotation.lastId && bag.length>1 && bag[0]===state.rotation.lastId){
+    var idx=-1;
+    for(var k=1;k<bag.length;k++){ if(bag[k]!==state.rotation.lastId){ idx=k; break; } }
+    if(idx>0){ var t2=bag[0]; bag[0]=bag[idx]; bag[idx]=t2; }
+  }
+  state.rotation.bag = bag;
+}
+function markShown(card){
+  card.timesShown = (card.timesShown||0)+1;
+  card.lastShown = Date.now();
+  if(!state.rotation.recent) state.rotation.recent = [];
+  state.rotation.recent = state.rotation.recent.filter(function(id){ return id!==card.id; });
+  state.rotation.recent.push(card.id);
+  var win = state.engine.recentWindow || ENGINE_DEFAULTS.recentWindow;
+  if(state.rotation.recent.length > win){
+    state.rotation.recent = state.rotation.recent.slice(state.rotation.recent.length - win);
+  }
+}
+function nextRotationCard(){
+  var allPool = state.cards.filter(function(c){ return MEMORY_TYPES.indexOf(c.type)!==-1 && c.status==="Active"; });
+  if(allPool.length===0) return null;
+  var guard=0;
+  while(guard<60){
+    guard++;
+    if(!state.rotation.bag || state.rotation.bag.length===0) refillBag();
+    if(!state.rotation.bag || state.rotation.bag.length===0) return null;
+    var id = state.rotation.bag.shift();
+    var card = allPool.filter(function(c){ return c.id===id; })[0];
+    if(card){ markShown(card); return card; }
+  }
+  return allPool[0];
+}
+
+/* ================= daily deck build ================= */
+function findCard(id){ var arr = state.cards.filter(function(c){ return c.id===id; }); return arr.length ? arr[0] : null; }
+
+function buildTodayQueue(){
+  var t = todayStr();
+  var days = state.engine.duePriorityDays || ENGINE_DEFAULTS.duePriorityDays;
+  var dues = state.cards.filter(function(c){
+    if(c.type!=="due" || c.status!=="Pending") return false;
+    if(c.deadlineType === "Condition") return true;
+    return c.dueDate && c.dueDate <= addDaysStr(t, days);
+  }).sort(function(a,b){
+    var da = a.deadlineType==="Condition" ? "9999-99-99" : (a.dueDate||"9999-99-99");
+    var db = b.deadlineType==="Condition" ? "9999-99-99" : (b.dueDate||"9999-99-99");
+    return da.localeCompare(db);
+  });
+  var cap = state.engine.cardsPerSession || ENGINE_DEFAULTS.cardsPerSession;
+  if(dues.length > cap) dues = dues.slice(0, cap);
+
+  var freq = state.engine.memoryFrequency || ENGINE_DEFAULTS.memoryFrequency;
+  var queue = []; var hasMemory=false;
+  dues.forEach(function(c, i){
+    queue.push(c.id);
+    if((i+1)%freq===0){ var a=nextRotationCard(); if(a){ queue.push(a.id); hasMemory=true; } }
+  });
+  if(dues.length>0 && !hasMemory){ var a2=nextRotationCard(); if(a2) queue.push(a2.id); }
+  return queue;
+}
+function ensureDailyDeck(){
+  var t = todayStr();
+  if(state.daily.date !== t){
+    var q = buildTodayQueue();
+    state.daily = { date:t, queueIds: q, index:0, baseLen: q.length, caughtUpShown:false };
+    saveDaily();
+  }
+  if(state.daily.baseLen == null){ state.daily.baseLen = state.daily.queueIds.length; }
+}
+function isCardValidInDeck(card){
+  if(!card) return false;
+  if(MEMORY_TYPES.indexOf(card.type)!==-1) return card.status==="Active";
+  if(card.type==="due") return card.status==="Pending";
+  return false;
+}
+function getCurrentDeckCard(){
+  ensureDailyDeck();
+  var q = state.daily.queueIds; var guard=0;
+  while(state.daily.index < q.length && guard < 400){
+    var c = findCard(q[state.daily.index]);
+    if(isCardValidInDeck(c)) return c;
+    state.daily.index++; guard++;
+  }
+  return null;
+}
+function goNext(){
+  state.flipped = false; ensureDailyDeck();
+  state.daily.index++;
+  if(state.daily.index >= state.daily.queueIds.length && state.daily.caughtUpShown){
+    var a = nextRotationCard();
+    if(a){ state.daily.queueIds.push(a.id); }
+  }
+  var baseLen = state.daily.baseLen != null ? state.daily.baseLen : 0;
+  var maxKeep = baseLen + 40;
+  if(state.daily.queueIds.length > maxKeep){
+    var trimCount = state.daily.queueIds.length - maxKeep;
+    state.daily.queueIds.splice(baseLen, trimCount);
+    state.daily.index -= trimCount;
+  }
+  saveDaily(); render();
+}
+function goPrev(){
+  state.flipped = false;
+  if(state.daily.index > 0){ state.daily.index--; }
+  saveDaily(); render();
+}
+function seeAnotherReminder(){
+  state.daily.caughtUpShown = true;
+  var a = nextRotationCard();
+  if(a){ state.daily.queueIds.push(a.id); state.daily.index = state.daily.queueIds.length - 1; }
+  state.flipped = false; saveAll(); render();
+}
+
+/* ================= actions ================= */
+function afterMutate(advance){ saveAll(); if(advance) goNext(); else render(); }
+
+function actFavorite(id){
+  var c=findCard(id); if(!c) return;
+  var old = c.favorite;
+  c.favorite=!c.favorite;
+  logActivity(id, c.type, "favorite", old?"Yes":"No", c.favorite?"Yes":"No");
+  afterMutate(false);
+}
+function actArchive(id){
+  var c=findCard(id); if(!c) return;
+  logActivity(id, c.type, "archive", c.status, "Archived");
+  c.status="Archived"; afterMutate(true);
+}
+function actReflect(id){
+  var c=findCard(id); if(!c) return;
+  c.timesReflected = (c.timesReflected||0)+1;
+  c.lastReflected = Date.now();
+  logActivity(id, c.type, "reflect", "", "Reflected #"+c.timesReflected);
+  afterMutate(true);
+}
+function actComplete(id){
+  var c=findCard(id); if(!c) return;
+  logActivity(id, c.type, "complete", c.status, "Completed");
+  c.status="Completed"; c.completedAt=Date.now(); afterMutate(true);
+}
+function actCancel(id){
+  var c=findCard(id); if(!c) return;
+  logActivity(id, c.type, "cancel", c.status, "Cancelled");
+  c.status="Cancelled"; afterMutate(true);
+}
+function actReschedule(id){ var c=findCard(id); if(!c) return; openModal(rescheduleModalHtml(c)); }
+
+/* ================= flip / swipe ================= */
+function toggleFlip(){ state.flipped = !state.flipped; render(); }
+function tapAdvance(){
+  if(!state.flipped){ state.flipped = true; render(); }
+  else { goNext(); }
+}
+function attachSwipe(el){
+  if(!el) return;
+  var startX=0, startY=0, dx=0, moved=false, pointerId=null;
+  function onDown(e){
+    pointerId = e.pointerId; startX=e.clientX; startY=e.clientY; dx=0; moved=false;
+    el.classList.add("dragging"); el.setPointerCapture(pointerId);
+  }
+  function onMove(e){
+    if(pointerId===null) return;
+    dx = e.clientX - startX; var dy = e.clientY - startY;
+    if(Math.abs(dx) > 6 || Math.abs(dy) > 6) moved = true;
+    if(Math.abs(dx) > Math.abs(dy)){
+      var inner = el.querySelector(".card-inner");
+      if(inner) inner.style.transform = "translateX("+dx+"px) rotate("+(dx/22)+"deg)"+(state.flipped?" rotateY(180deg)":"");
+    }
+  }
+  function onUp(){
+    if(pointerId===null) return;
+    el.classList.remove("dragging");
+    var inner = el.querySelector(".card-inner");
+    var threshold = 70;
+    if(moved && Math.abs(dx) > threshold){
+      if(inner) inner.style.transition = "transform .25s ease";
+      if(dx < 0){ if(inner) inner.style.transform = "translateX(-420px) rotate(-18deg)"; setTimeout(goNext, 140); }
+      else { if(inner) inner.style.transform = "translateX(420px) rotate(18deg)"; setTimeout(goPrev, 140); }
+    } else {
+      if(inner){ inner.style.transition = "transform .3s cubic-bezier(.2,.8,.2,1)"; inner.style.transform = state.flipped ? "rotateY(180deg)" : ""; }
+      if(!moved){ tapAdvance(); }
+    }
+    pointerId = null;
+  }
+  el.addEventListener("pointerdown", onDown);
+  el.addEventListener("pointermove", onMove);
+  el.addEventListener("pointerup", onUp);
+  el.addEventListener("pointercancel", onUp);
+}
+
+/* ================= modal ================= */
+function openModal(html){ state.modal = html; renderModal(); }
+function closeModal(){ state.modal = null; renderModal(); }
+function renderModal(){
+  var existing = document.getElementById("modalOverlay");
+  if(existing) existing.remove();
+  if(!state.modal) return;
+  var wrap = document.createElement("div");
+  wrap.id = "modalOverlay"; wrap.className = "modal-overlay";
+  wrap.innerHTML = '<div class="modal-sheet">'+state.modal+'</div>';
+  wrap.addEventListener("mousedown", function(e){ if(e.target===wrap) closeModal(); });
+  document.body.appendChild(wrap);
+}
+function selectOptions(list, selected){
+  return list.map(function(v){ return '<option value="'+v+'"'+(v===selected?" selected":"")+'>'+v+'</option>'; }).join("");
+}
+
+function addModalHtml(type){
+  var html = '<div class="modal-title">'+ICON[type]+' New '+LABEL[type]+' card</div>';
+  html += '<div class="field"><label>Title</label><input type="text" id="fTitle" placeholder="Short and clear"></div>';
+
+  if(MEMORY_TYPES.indexOf(type)!==-1){
+    html += '<div class="field"><label>Content</label><textarea id="fContent" placeholder="What you want to keep in mind"></textarea></div>';
+    html += '<div class="field"><label>Category</label><select id="fCategory">'+selectOptions(CATEGORIES,"Personal")+'</select></div>';
+    html += '<div class="field"><label>Notes (optional)</label><textarea id="fNotes"></textarea></div>';
+  }
+  if(type==="due"){
+    html += '<div class="field"><label>Description</label><textarea id="fDescription" placeholder="What has to be done"></textarea></div>';
+    html += '<div class="field"><label>Deadline type</label><select id="fDeadlineType" onchange="App.toggleDeadlineFields(this.value)">'+selectOptions(DEADLINE_TYPES,"Specific Date")+'</select></div>';
+    html += '<div id="deadlineDateFields">';
+    html += '<div class="field-row">'
+      + '<div class="field"><label>Due date</label><input type="date" id="fDueDate" value="'+addDaysStr(todayStr(),3)+'"></div>'
+      + '<div class="field"><label>Due time (optional)</label><input type="time" id="fDueTime"></div>'
+      + '</div>';
+    html += '</div>';
+    html += '<div id="deadlineConditionField" style="display:none;">'
+      + '<div class="field"><label>Condition</label><input type="text" id="fCondition" placeholder="e.g. Until university opens"></div>'
+      + '</div>';
+    html += '<div class="field-row">'
+      + '<div class="field"><label>Priority</label><select id="fPriority">'+selectOptions(PRIORITIES,"Medium")+'</select></div>'
+      + '<div class="field"><label>Category</label><select id="fCategory">'+selectOptions(CATEGORIES,"Personal")+'</select></div>'
+      + '</div>';
+    html += '<div class="field"><label>Recurring</label><select id="fRecurring">'+selectOptions(RECURRING_OPTIONS,"Once")+'</select></div>';
+    html += '<div class="field"><label>Notes (optional)</label><textarea id="fNotes"></textarea></div>';
+  }
+
+  html += '<div class="modal-actions">'
+    + '<button class="btn btn-ghost" onclick="App.closeModal()">Cancel</button>'
+    + '<button class="btn btn-primary" onclick="App.submitAdd(\''+type+'\')">Add card</button>'
+    + '</div>';
+  return html;
+}
+function toggleDeadlineFields(val){
+  var d = document.getElementById("deadlineDateFields");
+  var c = document.getElementById("deadlineConditionField");
+  if(d) d.style.display = (val==="Condition") ? "none" : "block";
+  if(c) c.style.display = (val==="Condition") ? "block" : "none";
+}
+
+function submitAdd(type){
+  var titleEl = document.getElementById("fTitle");
+  var title = (titleEl.value || "").trim();
+  if(!title) return;
+  var card = { id: uid(), type: type, title: title, createdAt: Date.now() };
+
+  if(MEMORY_TYPES.indexOf(type)!==-1){
+    card.content = (document.getElementById("fContent").value||"").trim();
+    card.category = document.getElementById("fCategory").value;
+    card.notes = (document.getElementById("fNotes").value||"").trim();
+    card.favorite = false;
+    card.status = "Active";
+    card.createdDate = todayStr();
+    card.lastShown = null; card.timesShown = 0;
+    card.timesReflected = 0; card.lastReflected = null;
+  }
+  if(type==="due"){
+    card.description = (document.getElementById("fDescription").value||"").trim();
+    card.deadlineType = document.getElementById("fDeadlineType").value;
+    if(card.deadlineType === "Condition"){
+      card.deadlineCondition = (document.getElementById("fCondition").value||"").trim();
+      card.dueDate = null; card.dueTime = "";
+    } else {
+      card.dueDate = document.getElementById("fDueDate").value || addDaysStr(todayStr(),3);
+      card.dueTime = document.getElementById("fDueTime").value || "";
+      card.deadlineCondition = "";
+    }
+    card.priority = document.getElementById("fPriority").value;
+    card.category = document.getElementById("fCategory").value;
+    card.recurring = document.getElementById("fRecurring").value;
+    card.notes = (document.getElementById("fNotes").value||"").trim();
+    card.status = "Pending";
+    card.completedAt = null;
+  }
+
+  state.cards.push(card);
+  logActivity(card.id, type, "created", "", title);
+  closeModal(); saveCards(); saveActivity(); render();
+}
+
+function rescheduleModalHtml(c){
+  var isCond = c.deadlineType === "Condition";
+  return '<div class="modal-title">📅 Reschedule</div>'
+    + '<div class="field"><label>'+escapeHtml(c.title)+'</label>'
+    + (isCond
+        ? '<input type="text" id="fReschedCond" value="'+escapeHtml(c.deadlineCondition||"")+'">'
+        : '<input type="date" id="fResched" value="'+(c.dueDate||"")+'">')
+    + '</div>'
+    + '<div class="modal-actions">'
+    + '<button class="btn btn-ghost" onclick="App.closeModal()">Cancel</button>'
+    + '<button class="btn btn-primary" onclick="App.submitReschedule(\''+c.id+'\')">Save</button>'
+    + '</div>';
+}
+function submitReschedule(id){
+  var c=findCard(id); if(!c) return;
+  if(c.deadlineType === "Condition"){
+    var cv = document.getElementById("fReschedCond").value;
+    logActivity(id, c.type, "reschedule", c.deadlineCondition, cv);
+    c.deadlineCondition = cv;
+  } else {
+    var v = document.getElementById("fResched").value;
+    if(v){ logActivity(id, c.type, "reschedule", c.dueDate, v); c.dueDate = v; }
+  }
+  closeModal(); saveCards(); saveActivity(); render();
+}
+
+/* ================= rendering: cards (front/back) ================= */
+function backDetailStyle(text){
+  var len = (text||"").trim().length;
+  if(len === 0) return "font-size:14px;line-height:1.5;";
+  if(len <= 30) return "font-size:26px;line-height:1.35;display:flex;align-items:center;";
+  if(len <= 60) return "font-size:22px;line-height:1.4;";
+  if(len <= 100) return "font-size:19px;line-height:1.45;";
+  if(len <= 160) return "font-size:17px;line-height:1.5;";
+  if(len <= 240) return "font-size:15.5px;line-height:1.5;";
+  if(len <= 340) return "font-size:14.5px;line-height:1.55;";
+  return "font-size:13.5px;line-height:1.55;";
+}
+
+function cardFrontHtml(c){
+  var pill = '<div class="type-pill '+PILLCLASS[c.type]+'">'+ICON[c.type]+' '+LABEL[c.type]+'</div>';
+  var extra = "";
+  if(c.type==="due"){
+    if(c.deadlineType==="Condition"){
+      extra = '<div class="condition-badge">⏳ '+escapeHtml(c.deadlineCondition||"Condition")+'</div>';
+    } else {
+      var u = urgencyInfo(c.dueDate);
+      extra = '<div class="urgency-row"><span class="dot" style="background:'+u.color+'"></span>'+u.emoji+' '+u.label+'</div>';
+    }
+  }
+  if(c.type==="quest"){
+    extra = '<div class="day-counter">Started '+prettyDate(c.createdDate)+' · Day '+(daysSince(c.createdDate)+1)+'</div>';
+  }
+  var favBadge = c.favorite ? '<div class="fav-star">⭐</div>' : "";
+  return '<div class="face front card-front">'
+    + pill
+    + '<div class="card-title">'+escapeHtml(c.title)+'</div>'
+    + extra
+    + favBadge
+    + '<div class="hint">tap to flip · tap again for next · swipe to jump</div>'
+    + '</div>';
+}
+
+function favBtn(c){
+  return '<button class="action-btn" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation();App.favorite(\''+c.id+'\')">'+(c.favorite?"★ Favorited":"⭐ Favorite")+'</button>';
+}
+function actionsHtmlFor(c){
+  if(MEMORY_TYPES.indexOf(c.type)!==-1){
+    return favBtn(c)
+      + '<button class="action-btn" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation();App.reflect(\''+c.id+'\')">🧠 I Have Reflected</button>'
+      + '<button class="action-btn" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation();App.archive(\''+c.id+'\')">🗄️ Archive</button>';
+  }
+  if(c.type==="due"){
+    return '<button class="action-btn" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation();App.complete(\''+c.id+'\')">✅ Complete</button>'
+      + '<button class="action-btn" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation();App.reschedule(\''+c.id+'\')">📅 Reschedule</button>'
+      + '<button class="action-btn" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation();App.cancel(\''+c.id+'\')">🗄️ Cancel</button>';
+  }
+  return "";
+}
+
+function cardBackHtml(c){
+  var pill = '<div class="type-pill '+PILLCLASS[c.type]+'">'+ICON[c.type]+' '+LABEL[c.type]+'</div>';
+  var meta = "";
+  var badges = "";
+  var detailText = "";
+
+  if(MEMORY_TYPES.indexOf(c.type)!==-1){
+    badges = '<span class="mini-badge">'+escapeHtml(c.category||"")+'</span>'
+      + '<span class="mini-badge">shown '+(c.timesShown||0)+'× · reflected '+(c.timesReflected||0)+'×</span>';
+    if(c.type==="quest"){
+      meta = '<div class="urgency-row" style="color:var(--ink-faint)">Started '+prettyDateLong(c.createdDate)+' · Day '+(daysSince(c.createdDate)+1)+'</div>';
+    }
+    detailText = c.content || "No content yet.";
+  }
+  if(c.type==="due"){
+    if(c.deadlineType==="Condition"){
+      meta = '<div class="condition-badge">⏳ Waiting on: '+escapeHtml(c.deadlineCondition||"—")+'</div>';
+    } else {
+      var u = urgencyInfo(c.dueDate);
+      meta = '<div class="urgency-row"><span class="dot" style="background:'+u.color+'"></span>'+u.emoji+' '+u.label+' · '+prettyDate(c.dueDate)+(c.dueTime?" "+c.dueTime:"")+'</div>';
+    }
+    badges = '<span class="mini-badge" style="background:var(--due-tint);color:var(--due-deep)">'+escapeHtml(c.priority||"")+'</span>'
+      + '<span class="mini-badge">'+escapeHtml(c.category||"")+'</span>'
+      + (c.recurring && c.recurring!=="Once" ? '<span class="mini-badge">↻ '+escapeHtml(c.recurring)+'</span>' : "");
+    detailText = c.description || "No description.";
+  }
+
+  return '<div class="face back">'
+    + pill
+    + '<div class="card-title" style="font-size:19px;margin-top:14px;">'+escapeHtml(c.title)+'</div>'
+    + (badges ? '<div class="badge-row">'+badges+'</div>' : "")
+    + meta
+    + '<div class="back-detail" style="'+backDetailStyle(detailText)+'">'+escapeHtml(detailText)+'</div>'
+    + '<div class="actions">'+actionsHtmlFor(c)+'</div>'
+    + '</div>';
+}
+
+/* ================= rendering: home / deck ================= */
+function progressLineHtml(){
+  var baseLen = state.daily.baseLen != null ? state.daily.baseLen : state.daily.queueIds.length;
+  if(state.daily.index < baseLen){
+    return '<div class="progress-line">CARD '+(state.daily.index+1)+' / '+baseLen+'</div>';
+  }
+  return '<div class="progress-line">🌙 ALWAYS AVAILABLE</div>';
+}
+function renderCaughtUp(){
+  return '<div class="caughtup">'
+    + '<div class="check">✓</div>'
+    + '<h2>You\'re caught up</h2>'
+    + '<p>No urgent dues waiting on you.</p>'
+    + '<div class="divider"></div>'
+    + '<p>But your reminders and quests are always available.</p>'
+    + '<div style="margin-top:20px;"><button class="btn btn-primary" onclick="App.seeReminder()">🌙 See a reminder</button></div>'
+    + '</div>';
+}
+function computeDashboardStats(){
+  var totalActive = state.cards.filter(function(c){
+    if(c.type==="due") return c.status==="Pending";
+    return MEMORY_TYPES.indexOf(c.type)!==-1 && c.status==="Active";
+  }).length;
+  var completed = state.cards.filter(function(c){ return c.status==="Completed"; }).length;
+  return { totalActive: totalActive, completed: completed };
+}
+function renderDashboardPanel(){
+  var s = computeDashboardStats();
+  return '<div class="dash-panel">'
+    + '<div class="dash-title">Deck Dashboard</div>'
+    + '<div class="dash-stats">'
+    +   '<div class="dash-stat-row"><span>Total Active Cards</span><b>'+s.totalActive+'</b></div>'
+    +   '<div class="dash-stat-row"><span>Completed Items</span><b>'+s.completed+'</b></div>'
+    + '</div>'
+    + '<button class="dash-link" onclick="App.setView(\'allah\')">'+ICON.allah+' View Allah Deck</button>'
+    + '<button class="dash-link" onclick="App.setView(\'personal\')">'+ICON.personal+' View Personal</button>'
+    + '<button class="dash-link" onclick="App.setView(\'due\')">'+ICON.due+' View Due Items</button>'
+    + '<button class="dash-link" onclick="App.setView(\'quest\')">'+ICON.quest+' View Quests</button>'
+    + '</div>';
+}
+function renderHome(){
+  ensureDailyDeck();
+  var q = state.daily.queueIds;
+  var card = getCurrentDeckCard();
+  var html = '<div class="deck-wrap">';
+
+  if(state.cards.length===0){
+    html += '<div class="empty"><span class="ic">🃏</span>Your deck is empty.<br>Add a card with the + button, or import your data from Settings.</div></div>';
+    return '<div class="home-grid"><div class="deck-col">'+html+'</div>'+renderDashboardPanel()+'</div>';
+  }
+
+  if(!card){
+    if(!state.daily.caughtUpShown){ state.daily.caughtUpShown = true; saveDaily(); }
+    html += progressLineHtml();
+    html += renderCaughtUp();
+    html += '</div>';
+    return '<div class="home-grid"><div class="deck-col">'+html+'</div>'+renderDashboardPanel()+'</div>';
+  }
+
+  html += progressLineHtml();
+  html += '<div class="stage">';
+  html += '<div class="stack-deco d2"></div><div class="stack-deco d1"></div>';
+  html += '<div class="card3d" id="cardStage">';
+  html += '<div class="card-inner'+(state.flipped?" flipped":"")+'" id="cardInner">';
+  html += cardFrontHtml(card);
+  html += cardBackHtml(card);
+  html += '</div></div></div>';
+  html += '<div class="nav-row">';
+  html += '<button class="nav-arrow" onclick="App.prev()" aria-label="Previous">←</button>';
+  html += '<button class="nav-arrow flip-btn" onclick="App.flip()" aria-label="Flip">⟲</button>';
+  html += '<button class="nav-arrow" onclick="App.next()" aria-label="Next">→</button>';
+  html += '</div>';
+  html += '</div>';
+  return '<div class="home-grid"><div class="deck-col">'+html+'</div>'+renderDashboardPanel()+'</div>';
+}
+
+/* ================= rendering: type list tabs ================= */
+function rowActionsFor(c){ return '<div class="row-actions">'+actionsHtmlFor(c)+'</div>'; }
+
+function renderListView(type){
+  var items = state.cards.filter(function(c){
+    if(c.type!==type) return false;
+    if(type==="due") return c.status==="Pending";
+    return c.status==="Active";
+  });
+  var html = '<div class="section-head"><h1>'+ICON[type]+' '+LABEL[type]+'</h1><span class="section-count">'+items.length+' active</span></div>';
+
+  if(items.length===0){
+    html += '<div class="empty"><span class="ic">'+ICON[type]+'</span>Nothing here yet. Tap + to add one.</div>';
+    return html;
+  }
+
+  if(type==="due"){
+    items = items.slice().sort(function(a,b){
+      var da = a.deadlineType==="Condition" ? "9999-99-99" : (a.dueDate||"9999-99-99");
+      var db = b.deadlineType==="Condition" ? "9999-99-99" : (b.dueDate||"9999-99-99");
+      return da.localeCompare(db);
+    });
+  }
+  if(type==="quest"){
+    items = items.slice().sort(function(a,b){ return (a.createdDate||"").localeCompare(b.createdDate||""); });
+  }
+
+  items.forEach(function(c){
+    html += '<div class="row-card"><div class="row-top"><div class="row-title">'+escapeHtml(c.title)+'</div>';
+    html += '<div class="row-badges">';
+    if(type==="due"){
+      if(c.deadlineType==="Condition"){
+        html += '<div class="row-badge" style="background:var(--bg-2);color:var(--ink-soft);">⏳ Condition</div>';
+      } else {
+        var u = urgencyInfo(c.dueDate);
+        html += '<div class="row-badge" style="background:'+u.color+';color:#fff;">'+u.emoji+' '+u.label+'</div>';
+      }
+    }
+    if(type==="quest"){
+      html += '<span class="day-counter">Day '+(daysSince(c.createdDate)+1)+'</span>';
+    }
+    if(MEMORY_TYPES.indexOf(type)!==-1){
+      html += '<button class="star-toggle" onclick="App.favorite(\''+c.id+'\')">'+(c.favorite?"★":"☆")+'</button>';
+    }
+    html += '</div></div>';
+    var det = (type==="due") ? c.description : c.content;
+    if(det){ html += '<div class="row-detail">'+escapeHtml(det)+'</div>'; }
+    html += rowActionsFor(c);
+    html += '</div>';
+  });
+  return html;
+}
+
+/* ================= rendering: history ================= */
+function renderHistory(){
+  var html = '<div class="section-head"><h1>🕰️ History</h1></div>';
+
+  var duesDone = state.cards.filter(function(c){ return c.type==="due" && (c.status==="Completed" || c.status==="Cancelled"); })
+    .sort(function(a,b){ return (b.completedAt||b.createdAt)-(a.completedAt||a.createdAt); });
+  html += '<div class="hist-block"><h3>Dues</h3>';
+  if(duesDone.length===0){ html += '<div class="hist-row"><span class="hist-meta">Nothing completed yet</span></div>'; }
+  duesDone.forEach(function(c){
+    html += '<div class="hist-row"><span class="hist-title">'+(c.status==="Completed"?"✓ ":"✕ ")+escapeHtml(c.title)+'</span><span class="hist-meta">'+(c.completedAt?relTime(c.completedAt):"")+'</span></div>';
+  });
+  html += '</div>';
+
+  var archivedMemory = state.cards.filter(function(c){ return MEMORY_TYPES.indexOf(c.type)!==-1 && c.status==="Archived"; })
+    .sort(function(a,b){ return (b.createdAt||0)-(a.createdAt||0); });
+  html += '<div class="hist-block"><h3>Archived reminders &amp; quests</h3>';
+  if(archivedMemory.length===0){ html += '<div class="hist-row"><span class="hist-meta">Nothing archived yet</span></div>'; }
+  archivedMemory.forEach(function(c){
+    html += '<div class="hist-row"><span class="hist-title">'+ICON[c.type]+' '+escapeHtml(c.title)+'</span><span class="hist-meta">shown '+(c.timesShown||0)+'×</span></div>';
+  });
+  html += '</div>';
+
+  var memoryCards = state.cards.filter(function(c){ return MEMORY_TYPES.indexOf(c.type)!==-1 && c.status==="Active"; })
+    .sort(function(a,b){ return (b.timesShown||0)-(a.timesShown||0); });
+  html += '<div class="hist-block"><h3>Rotation stats</h3>';
+  if(memoryCards.length===0){ html += '<div class="hist-row"><span class="hist-meta">No memory cards yet</span></div>'; }
+  memoryCards.forEach(function(c){
+    html += '<div class="hist-row"><span class="hist-title">'+(c.favorite?"★ ":"")+ICON[c.type]+' '+escapeHtml(c.title)+'</span>'
+      + '<span class="hist-meta">shown '+(c.timesShown||0)+'× · reflected '+(c.timesReflected||0)+'× · '+relTime(c.lastShown)+'</span></div>';
+  });
+  html += '</div>';
+
+  return html;
+}
+
+/* ================= settings ================= */
+function lastBackupLabel(){
+  if(!state.lastBackup) return "Never";
+  return new Date(state.lastBackup).toLocaleDateString(undefined,{month:"short", day:"numeric", year:"numeric"})
+    + " at " + new Date(state.lastBackup).toLocaleTimeString(undefined,{hour:"numeric", minute:"2-digit"});
+}
+function switchHtml(id, on, onclickFn){
+  return '<div class="switch'+(on?" on":"")+'" id="'+id+'" onclick="'+onclickFn+'"><div class="knob"></div></div>';
+}
+
+function renderSettings(){
+  var pref = state.themePref || "system";
+  var e = state.engine, n = state.notif;
+  var html = '<div class="section-head"><h1>⚙️ Settings</h1></div>';
+
+  html += '<div class="settings-block"><h3>🎨 Appearance</h3><div class="theme-options">';
+  [["light","Light"],["dark","Dark"],["system","System"]].forEach(function(pair){
+    html += '<button class="theme-option'+(pref===pair[0]?" active":"")+'" onclick="App.setThemePref(\''+pair[0]+'\')">'+pair[1]+'</button>';
+  });
+  html += '</div></div>';
+
+  html += '<div class="settings-block"><h3>📦 Data</h3>';
+  html += '<div class="settings-row"><div class="settings-row-text"><b>Import</b><span>Import your Excel/CSV data</span></div>'
+    + '<button class="btn btn-ghost btn-sm" onclick="App.triggerImport()">Import</button></div>';
+  html += '<div class="settings-row"><div class="settings-row-text"><b>Import a backup</b><span>Restore a previously exported full backup</span></div>'
+    + '<button class="btn btn-ghost btn-sm" onclick="App.triggerBackupImport()">Restore</button></div>';
+  html += '<div class="settings-row"><div class="settings-row-text"><b>Export</b><span>Export all cards to Excel</span></div>'
+    + '<button class="btn btn-ghost btn-sm" onclick="App.exportXlsx()">Export</button></div>';
+  html += '<div class="settings-row"><div class="settings-row-text"><b>Export activity/history</b><span>Completed items, reflections and rotation stats</span></div>'
+    + '<button class="btn btn-ghost btn-sm" onclick="App.exportHistory()">Export</button></div>';
+  html += '<div class="settings-row"><div class="settings-row-text"><b>Full backup</b><span>Last backup: '+lastBackupLabel()+'</span></div>'
+    + '<button class="btn btn-ghost btn-sm" onclick="App.exportBackup()">Back up now</button></div>';
+  html += '</div>';
+
+  html += '<div class="settings-block"><h3>🧠 Card Engine</h3>';
+  html += '<div class="setting-field"><div class="settings-row-text"><b>Cards per session</b><span>Max Due cards pulled into today\'s deck</span></div>'
+    + '<input type="number" min="5" max="50" value="'+e.cardsPerSession+'" onchange="App.updateEngine(\'cardsPerSession\',this.value)"></div>';
+  html += '<div class="setting-field"><div class="settings-row-text"><b>Memory frequency</b><span>Insert a memory card every N Due cards</span></div>'
+    + '<input type="number" min="1" max="8" value="'+e.memoryFrequency+'" onchange="App.updateEngine(\'memoryFrequency\',this.value)"></div>';
+  html += '<div class="setting-field"><div class="settings-row-text"><b>Recently-shown protection</b><span>Avoid repeating a card too soon</span></div>'
+    + switchHtml("swRecent", e.recentProtection, "App.toggleEngine('recentProtection')") + '</div>';
+  html += '<div class="setting-field"><div class="settings-row-text"><b>Recent window</b><span>How many recent cards to avoid repeating</span></div>'
+    + '<input type="number" min="2" max="20" value="'+e.recentWindow+'" onchange="App.updateEngine(\'recentWindow\',this.value)"></div>';
+  html += '<div class="setting-field"><div class="settings-row-text"><b>Favorite boost</b><span>Favorited cards appear about twice as often</span></div>'
+    + switchHtml("swFavBoost", e.favoriteBoost, "App.toggleEngine('favoriteBoost')") + '</div>';
+  html += '<div class="setting-field"><div class="settings-row-text"><b>Due priority window</b><span>Include Due items up to N days ahead</span></div>'
+    + '<input type="number" min="1" max="30" value="'+e.duePriorityDays+'" onchange="App.updateEngine(\'duePriorityDays\',this.value)"></div>';
+  html += '<div class="settings-row"><div class="settings-row-text"><b>Allah &amp; memory cards</b><span>Always available, no limit — this is built into how they rotate</span></div></div>';
+  html += '</div>';
+
+  html += '<div class="settings-block"><h3>🔔 Notifications</h3>';
+  html += '<div class="setting-field"><div class="settings-row-text"><b>Enable reminders</b><span>Best-effort — only fires while the app is open</span></div>'
+    + switchHtml("swNotif", n.enabled, "App.toggleNotif()") + '</div>';
+  html += '<div class="setting-field"><div class="settings-row-text"><b>Reminder time</b><span>Check for due/overdue items around this time</span></div>'
+    + '<input type="time" value="'+n.time+'" onchange="App.updateNotifTime(this.value)"></div>';
+  html += '</div>';
+
+  html += '<div class="settings-block"><h3>📊 Activity</h3>';
+  html += renderActivityPreview();
+  html += '</div>';
+
+  html += '<div class="settings-block"><h3>🛠️ System</h3>';
+  html += '<div class="settings-row"><div class="settings-row-text"><b>Reset rotation</b><span>Clear the shuffle and recently-shown memory</span></div>'
+    + '<button class="btn btn-ghost btn-sm" onclick="App.resetRotation()">Reset</button></div>';
+  html += '<div class="settings-row"><div class="settings-row-text"><b>Clear activity history</b><span>Resets shown/reflected counters and the activity log</span></div>'
+    + '<button class="btn btn-danger btn-sm" onclick="App.clearActivityHistory()">Clear</button></div>';
+  html += '<div class="settings-row"><div class="settings-row-text"><b>Restore defaults</b><span>Reset Card Engine and Notification settings</span></div>'
+    + '<button class="btn btn-ghost btn-sm" onclick="App.restoreDefaults()">Restore</button></div>';
+  html += '<div class="version-tag">The Deck · v1.5.0</div>';
+  html += '</div>';
+
+  html += '<div class="settings-block"><h3>☁️ Account</h3>';
+  html += '<div class="settings-row"><div class="settings-row-text"><b>Signed in</b><span>Synced to your Supabase account</span></div>'
+    + '<span class="sync-dot sync-'+syncStatus+'" id="syncDot"></span></div>';
+  html += '<div class="settings-row"><div class="settings-row-text"><b>Password</b><span>Email yourself a reset link</span></div>'
+    + '<button class="btn btn-ghost btn-sm" onclick="App.requestPasswordReset()">Reset</button></div>';
+  html += '<div class="settings-row"><div class="settings-row-text"><b>Sign out</b><span>Log out of this device</span></div>'
+    + '<button class="btn btn-danger btn-sm" onclick="App.signOut()">Sign out</button></div>';
+  html += '</div>';
+
+  return html;
+}
+function renderActivityPreview(){
+  var recent = state.activityLog.slice(-8).reverse();
+  if(recent.length===0) return '<div class="hist-row"><span class="hist-meta">No activity yet</span></div>';
+  var html = '<div class="row-card">';
+  recent.forEach(function(a){
+    var card = findCard(a.itemId);
+    var title = card ? card.title : a.itemId;
+    html += '<div class="activity-row"><span class="a-what">'+escapeHtml(a.action)+' — '+escapeHtml(title)+'</span><span class="a-when">'+relTime(a.dateTime)+'</span></div>';
+  });
+  html += '</div>';
+  return html;
+}
+function updateEngine(key, val){
+  var n = parseInt(val,10);
+  if(isNaN(n)) return;
+  state.engine[key] = n;
+  saveEngine();
+  state.daily.date = null;
+}
+function toggleEngine(key){
+  state.engine[key] = !state.engine[key];
+  saveEngine();
+  render();
+}
+function toggleNotif(){
+  if(!state.notif.enabled){
+    if(window.Notification && Notification.requestPermission){
+      Notification.requestPermission().then(function(){});
+    }
+  }
+  state.notif.enabled = !state.notif.enabled;
+  saveNotif();
+  render();
+}
+function updateNotifTime(val){
+  state.notif.time = val || "09:00";
+  saveNotif();
+}
+function resetRotation(){
+  state.rotation = { bag: [], lastId: null, recent: [] };
+  saveRotation();
+  render();
+}
+function clearActivityHistory(){
+  state.cards.forEach(function(c){
+    if(MEMORY_TYPES.indexOf(c.type)!==-1){
+      c.timesShown = 0; c.lastShown = null; c.timesReflected = 0; c.lastReflected = null;
+    }
+  });
+  state.activityLog = [];
+  saveCards(); saveActivity();
+  render();
+}
+function restoreDefaults(){
+  state.engine = Object.assign({}, ENGINE_DEFAULTS);
+  state.notif = Object.assign({}, NOTIF_DEFAULTS);
+  saveEngine(); saveNotif();
+  state.daily.date = null;
+  render();
+}
+
+/* ================= notifications (best-effort, app must be open) ================= */
+function maybeCheckNotifications(){
+  if(!state.notif.enabled) return;
+  if(!window.Notification || Notification.permission !== "granted") return;
+  var today = todayStr();
+  if(state.notif.lastNotifiedDate === today) return;
+  var now = new Date();
+  var hh = now.getHours(), mm = now.getMinutes();
+  var target = (state.notif.time||"09:00").split(":");
+  var targetMinutes = parseInt(target[0],10)*60 + parseInt(target[1],10);
+  var nowMinutes = hh*60+mm;
+  if(nowMinutes < targetMinutes) return;
+  var overdue = state.cards.filter(function(c){ return c.type==="due" && c.status==="Pending" && c.deadlineType!=="Condition" && c.dueDate && c.dueDate <= today; });
+  if(overdue.length === 0) return;
+  try{
+    new Notification("The Deck", { body: overdue.length+" due item(s) need your attention today.", icon:"icons/icon-192.png" });
+  }catch(e){}
+  state.notif.lastNotifiedDate = today;
+  saveNotif();
+}
+
+/* ================= import / export (xlsx) ================= */
+function triggerImport(){ document.getElementById("importFileInput").click(); }
+function isExampleRow(notes){ return !!(notes && String(notes).toLowerCase().indexOf("example row") !== -1); }
+function excelDateToStr(v){
+  if(v==null || v==="") return "";
+  if(v instanceof Date) return v.getFullYear()+"-"+pad2(v.getMonth()+1)+"-"+pad2(v.getDate());
+  var s = String(v).trim();
+  var m = s.match(/^(\d{4}-\d{2}-\d{2})/);
+  if(m) return m[1];
+  return "";
+}
+function excelTimeToStr(v){
+  if(v==null || v==="") return "";
+  if(v instanceof Date) return pad2(v.getHours())+":"+pad2(v.getMinutes());
+  var s = String(v).trim();
+  var m = s.match(/^(\d{1,2}:\d{2})/);
+  return m ? m[1] : "";
+}
+function excelDateTimeToTs(v){
+  if(v==null || v==="") return null;
+  if(v instanceof Date) return v.getTime();
+  var t = Date.parse(v);
+  return isNaN(t) ? null : t;
+}
+
+function detectSheetType(sheetName, headerKeys){
+  var lname = String(sheetName||"").toLowerCase();
+  if(lname.indexOf("allah")!==-1) return "allah";
+  if(lname.indexOf("personal")!==-1) return "personal";
+  if(lname.indexOf("quest")!==-1) return "quest";
+  if(lname.indexOf("due")!==-1) return "due";
+  var keys = (headerKeys||[]).map(function(k){ return String(k).toLowerCase(); });
+  if(keys.indexOf("deadline_type")!==-1 || keys.indexOf("due_date")!==-1) return "due";
+  if(keys.indexOf("times_reflected")!==-1 || keys.indexOf("content")!==-1) return "memory";
+  return null;
+}
+function importMemoryRow(r, fallbackType){
+  if(!r.Title || isExampleRow(r.Notes)) return false;
+  var t = String(r.Type||"").toLowerCase();
+  var type = (t==="allah"||t==="personal"||t==="quest") ? t : fallbackType;
+  if(!type) return false;
+  state.cards.push({
+    id: uid(), type: type,
+    title: String(r.Title),
+    content: r.Content || "",
+    category: CATEGORIES.indexOf(r.Category)!==-1 ? r.Category : "Other",
+    favorite: (r.Favorite==="Yes"),
+    status: (r.Status==="Archived") ? "Archived" : "Active",
+    createdDate: excelDateToStr(r.Created_Date) || todayStr(),
+    lastShown: excelDateTimeToTs(r.Last_Shown),
+    timesShown: parseInt(r.Times_Shown,10) || 0,
+    timesReflected: parseInt(r.Times_Reflected,10) || 0,
+    lastReflected: excelDateTimeToTs(r.Last_Reflected),
+    notes: r.Notes || "", createdAt: Date.now()
+  });
+  return true;
+}
+function importDueRow(r){
+  if(!r.Title || isExampleRow(r.Notes)) return false;
+  var dst = ["Completed","Cancelled","Archived"].indexOf(r.Status)!==-1 ? r.Status : "Pending";
+  var dtype = r.Deadline_Type==="Condition" ? "Condition" : "Specific Date";
+  state.cards.push({
+    id: uid(), type:"due",
+    title: String(r.Title),
+    description: r.Description || "",
+    deadlineType: dtype,
+    dueDate: dtype==="Specific Date" ? (excelDateToStr(r.Due_Date) || addDaysStr(todayStr(),3)) : null,
+    dueTime: dtype==="Specific Date" ? excelTimeToStr(r.Due_Time) : "",
+    deadlineCondition: dtype==="Condition" ? (r.Deadline_Condition || "") : "",
+    priority: PRIORITIES.indexOf(r.Priority)!==-1 ? r.Priority : "Medium",
+    status: dst,
+    category: CATEGORIES.indexOf(r.Category)!==-1 ? r.Category : "Other",
+    recurring: RECURRING_OPTIONS.indexOf(r.Recurring)!==-1 ? r.Recurring : "Once",
+    completedAt: excelDateTimeToTs(r.Completed_At),
+    notes: r.Notes || "", createdAt: Date.now()
+  });
+  return true;
+}
+function importXlsx(file){
+  var reader = new FileReader();
+  reader.onload = function(e){
+    try{
+      var data = new Uint8Array(e.target.result);
+      var wb = XLSX.read(data, {type:"array", cellDates:true});
+      var added = 0;
+
+      wb.SheetNames.forEach(function(sheetName){
+        var rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], {defval:""});
+        if(!rows.length) return;
+        var lname = sheetName.toLowerCase();
+        var explicitType = lname.indexOf("allah")!==-1 ? "allah" : lname.indexOf("personal")!==-1 ? "personal" : lname.indexOf("quest")!==-1 ? "quest" : null;
+        var type = detectSheetType(sheetName, Object.keys(rows[0]));
+        if(!type) return;
+        rows.forEach(function(r){
+          var ok = false;
+          if(type==="due") ok = importDueRow(r);
+          else ok = importMemoryRow(r, explicitType);
+          if(ok) added++;
+        });
+      });
+
+      saveCards();
+      state.view = "settings";
+      render();
+      openModal('<div class="modal-title">✅ Import complete</div><div class="field"><label>Result</label><p style="font-size:14px;color:var(--ink-soft);margin:0;">Added '+added+' card(s) from the file. Rows marked "Example row — replace or delete" were skipped.</p></div><div class="modal-actions"><button class="btn btn-primary" onclick="App.closeModal()">Done</button></div>');
+    }catch(err){
+      openModal('<div class="modal-title">Import failed</div><div class="field"><p style="font-size:14px;color:var(--ink-soft);">The file could not be read. Make sure it follows the Personal Tracker System template structure.</p></div><div class="modal-actions"><button class="btn btn-primary" onclick="App.closeModal()">Close</button></div>');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function exportXlsx(){
+  var wb = XLSX.utils.book_new();
+  var memHeader = ["ID","Type","Title","Content","Category","Favorite","Status","Created_Date","Last_Shown","Times_Shown","Times_Reflected","Last_Reflected","Notes"];
+
+  function memRows(type, prefix){
+    var rows = [memHeader]; var i=0;
+    state.cards.filter(function(c){ return c.type===type; }).forEach(function(c){
+      i++;
+      rows.push([
+        prefix+String(i).padStart(3,"0"), LABEL[type], c.title||"", c.content||"", c.category||"",
+        c.favorite?"Yes":"No", c.status||"Active", c.createdDate||"",
+        c.lastShown ? new Date(c.lastShown).toISOString() : "",
+        c.timesShown||0, c.timesReflected||0,
+        c.lastReflected ? new Date(c.lastReflected).toISOString() : "",
+        c.notes||""
+      ]);
+    });
+    return rows;
+  }
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(memRows("allah","A")), "Allah_Reminders");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(memRows("personal","P")), "Personal_Reminders");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(memRows("quest","Q")), "Quests");
+
+  var dueRows = [["ID","Title","Description","Deadline_Type","Due_Date","Due_Time","Deadline_Condition","Priority","Status","Category","Recurring","Completed_At","Notes"]];
+  var di=0;
+  state.cards.filter(function(c){ return c.type==="due"; }).forEach(function(c){
+    di++;
+    dueRows.push([
+      "D"+String(di).padStart(3,"0"), c.title||"", c.description||"", c.deadlineType||"Specific Date",
+      c.dueDate||"", c.dueTime||"", c.deadlineCondition||"", c.priority||"", c.status||"Pending",
+      c.category||"", c.recurring||"Once",
+      c.completedAt ? new Date(c.completedAt).toISOString() : "",
+      c.notes||""
+    ]);
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(dueRows), "Dues");
+
+  var actRows = [["ID","Item_ID","Item_Type","Action","Date_Time","Old_Value","New_Value","Notes"]];
+  state.activityLog.slice(-500).forEach(function(a){
+    actRows.push([a.id, a.itemId, a.itemType, a.action, new Date(a.dateTime).toISOString(), a.oldValue||"", a.newValue||"", a.notes||""]);
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(actRows), "Activity_History");
+
+  XLSX.writeFile(wb, "personal-tracker-export.xlsx");
+}
+
+function csvEscape(v){
+  v = String(v==null ? "" : v);
+  if(/[",\n]/.test(v)) return '"'+v.replace(/"/g,'""')+'"';
+  return v;
+}
+function downloadTextFile(filename, content, mime){
+  var blob = new Blob([content], {type: mime || "text/plain"});
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+}
+function exportHistory(){
+  var rows = [["Type","Title","Status","Date","Extra"]];
+  state.cards.filter(function(c){ return c.type==="due" && (c.status==="Completed"||c.status==="Cancelled"); }).forEach(function(c){
+    rows.push(["Due", c.title, c.status, c.completedAt?new Date(c.completedAt).toISOString():"", ""]);
+  });
+  state.cards.filter(function(c){ return MEMORY_TYPES.indexOf(c.type)!==-1; }).forEach(function(c){
+    rows.push([LABEL[c.type], c.title, c.status, c.lastShown?new Date(c.lastShown).toISOString():"", "shown "+(c.timesShown||0)+"x, reflected "+(c.timesReflected||0)+"x"]);
+  });
+  state.activityLog.slice(-300).forEach(function(a){
+    rows.push(["Activity", a.action, a.itemType, new Date(a.dateTime).toISOString(), a.oldValue+" → "+a.newValue]);
+  });
+  var csv = rows.map(function(r){ return r.map(csvEscape).join(","); }).join("\n");
+  downloadTextFile("the-deck-history.csv", csv, "text/csv");
+}
+function exportBackup(){
+  var payload = {
+    app:"the-deck", version:2, exportedAt: Date.now(),
+    cards: state.cards, rotation: state.rotation, activityLog: state.activityLog,
+    engine: state.engine, notif: state.notif
+  };
+  downloadTextFile("the-deck-backup.json", JSON.stringify(payload, null, 2), "application/json");
+  state.lastBackup = Date.now();
+  storageSet("anq_lastbackup_v1", String(state.lastBackup));
+  render();
+}
+function triggerBackupImport(){ document.getElementById("importBackupInput").click(); }
+function importBackupFile(file){
+  var reader = new FileReader();
+  reader.onload = function(e){
+    try{
+      var data = JSON.parse(e.target.result);
+      state.cards = Array.isArray(data.cards) ? data.cards : [];
+      state.rotation = (data.rotation && typeof data.rotation === "object") ? data.rotation : { bag:[], lastId:null, recent:[] };
+      state.activityLog = Array.isArray(data.activityLog) ? data.activityLog : [];
+      if(data.engine) state.engine = Object.assign({}, ENGINE_DEFAULTS, data.engine);
+      if(data.notif) state.notif = Object.assign({}, NOTIF_DEFAULTS, data.notif);
+      state.daily = { date:null, queueIds:[], index:0, baseLen:0, caughtUpShown:false };
+      saveAll(); saveEngine(); saveNotif();
+      render();
+      openModal('<div class="modal-title">✅ Backup restored</div><div class="field"><p style="font-size:14px;color:var(--ink-soft);margin:0;">Loaded '+state.cards.length+' card(s) from the backup file.</p></div><div class="modal-actions"><button class="btn btn-primary" onclick="App.closeModal()">Done</button></div>');
+    }catch(err){
+      openModal('<div class="modal-title">Restore failed</div><div class="field"><p style="font-size:14px;color:var(--ink-soft);">This file doesn\'t look like a valid backup.</p></div><div class="modal-actions"><button class="btn btn-primary" onclick="App.closeModal()">Close</button></div>');
+    }
+  };
+  reader.readAsText(file);
+}
+
+/* ================= tab bar ================= */
+var TABS = [
+  {key:"home", icon:ICON.home, label:"Home"},
+  {key:"allah", icon:ICON.allah, label:"Allah"},
+  {key:"personal", icon:ICON.personal, label:"Personal"},
+  {key:"due", icon:ICON.due, label:"Dues"},
+  {key:"quest", icon:ICON.quest, label:"Quests"},
+  {key:"history", icon:ICON.history, label:"History"},
+  {key:"settings", icon:ICON.settings, label:"Settings"}
+];
+function renderTabbar(){
+  var el = document.getElementById("tabbarInner");
+  el.innerHTML = TABS.map(function(t){
+    return '<button class="tab'+(state.view===t.key?" active":"")+'" onclick="App.setView(\''+t.key+'\')">'
+      + '<span class="ic">'+t.icon+'</span>'+t.label+'</button>';
+  }).join("");
+}
+function setView(v){ state.view = v; state.flipped = false; render(); }
+
+/* ================= main render ================= */
+function render(){
+  document.getElementById("dateChip").textContent = new Date().toLocaleDateString(undefined,{weekday:"short", month:"short", day:"numeric"});
+  renderTabbar();
+  var main = document.getElementById("main");
+  var html = "";
+  if(state.view==="home") html = renderHome();
+  else if(TYPES.indexOf(state.view)!==-1) html = renderListView(state.view);
+  else if(state.view==="history") html = renderHistory();
+  else if(state.view==="settings") html = renderSettings();
+  main.innerHTML = html;
+
+  if(state.view==="home"){ attachSwipe(document.getElementById("cardStage")); }
+
+  var fab = document.getElementById("fabAdd");
+  if(TYPES.indexOf(state.view)!==-1){
+    fab.style.display = "flex";
+    fab.onclick = function(){ openModal(addModalHtml(state.view)); };
+  } else {
+    fab.style.display = "none";
+  }
+  renderModal();
+}
+
+/* ================= init ================= */
+function init(){
+  document.getElementById("importFileInput").addEventListener("change", function(e){
+    var f = e.target.files && e.target.files[0];
+    if(f) importXlsx(f);
+    e.target.value = "";
+  });
+  document.getElementById("importBackupInput").addEventListener("change", function(e){
+    var f = e.target.files && e.target.files[0];
+    if(f) importBackupFile(f);
+    e.target.value = "";
+  });
+
+  Promise.all([storageGet(THEME_PREF_KEY), storageGet(THEME_KEY)]).then(function(res){
+    var pref = res[0] || res[1] || "system";
+    state.themePref = pref;
+    applyTheme(resolveTheme(pref));
+  });
+
+  storageGet("anq_lastbackup_v1").then(function(v){ state.lastBackup = v ? parseInt(v,10) : null; });
+  storageGet("anq_engine_v1").then(function(v){
+    if(v){ try{ state.engine = Object.assign({}, ENGINE_DEFAULTS, JSON.parse(v)); }catch(e){} }
+  });
+  storageGet("anq_notif_v1").then(function(v){
+    if(v){ try{ state.notif = Object.assign({}, NOTIF_DEFAULTS, JSON.parse(v)); }catch(e){} }
+  });
+
+  Promise.all([
+    storageGet("anq_cache_cards"),
+    storageGet("anq_cache_activity")
+  ]).then(function(res){
+    var cardsRaw = res[0], actRaw = res[1];
+    if(cardsRaw){ try{ state.cards = JSON.parse(cardsRaw); }catch(e){ state.cards = []; } }
+    if(actRaw){ try{ state.activityLog = JSON.parse(actRaw); }catch(e){ state.activityLog = []; } }
+    state.loaded = true;
+    initAuth();
+  }).catch(function(){
+    state.loaded = true;
+    initAuth();
+  });
+
+  document.addEventListener("visibilitychange", function(){
+    if(!document.hidden) maybeCheckNotifications();
+  });
+}
+
+/* ================= expose ================= */
+window.App = {
+  setView: setView, next: goNext, prev: goPrev, flip: toggleFlip, seeReminder: seeAnotherReminder,
+  favorite: actFavorite, archive: actArchive, reflect: actReflect, complete: actComplete,
+  cancel: actCancel, reschedule: actReschedule,
+  closeModal: closeModal, submitAdd: submitAdd,
+  submitReschedule: submitReschedule, toggleDeadlineFields: toggleDeadlineFields,
+  triggerImport: triggerImport, exportXlsx: exportXlsx,
+  showAuth: showAuth, submitSignUp: submitSignUp, submitLogin: submitLogin,
+  submitForgotPassword: submitForgotPassword, submitSetNewPassword: submitSetNewPassword, signOut: signOut,
+  requestPasswordReset: requestPasswordReset,
+  toggleTheme: toggleTheme, setThemePref: setThemePref,
+  exportHistory: exportHistory, exportBackup: exportBackup, triggerBackupImport: triggerBackupImport,
+  updateEngine: updateEngine, toggleEngine: toggleEngine, toggleNotif: toggleNotif, updateNotifTime: updateNotifTime,
+  resetRotation: resetRotation, clearActivityHistory: clearActivityHistory, restoreDefaults: restoreDefaults
+};
+
+init();
+
+if("serviceWorker" in navigator){
+  window.addEventListener("load", function(){
+    navigator.serviceWorker.register("sw.js").catch(function(){});
+  });
+}
+})();
+</script>
+</body>
+</html>
